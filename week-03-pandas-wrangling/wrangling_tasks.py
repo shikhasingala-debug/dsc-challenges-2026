@@ -21,7 +21,7 @@ import numpy as np
 # ==============================================================================
 # RECRUIT IDENTIFIER
 # ==============================================================================
-STUDENT_USN = "01FEXXXXXXXX"  # e.g., "01FE25BCS122"
+STUDENT_USN = "01FE26BCS210"  # e.g., "01FE25BCS122"
 
 
 def optimize_memory(df: pd.DataFrame) -> Tuple[pd.DataFrame, float]:
@@ -41,7 +41,18 @@ def optimize_memory(df: pd.DataFrame) -> Tuple[pd.DataFrame, float]:
         Tuple[pd.DataFrame, float]: (optimized_dataframe, percentage_memory_reduction)
     """
     # TODO: Calculate initial memory, apply astype downcasting, calculate reduction percentage
-    raise NotImplementedError("Task 1: Implement optimize_memory")
+    before = df.memory_usage(deep=True).sum()
+    out = df.copy()
+
+    out["temperature"] = out["temperature"].astype("float32")
+    out["voltage"] = out["voltage"].astype("float32")
+    out["error_code"] = out["error_code"].astype("int16")
+    out["status"] = out["status"].astype("category")
+    out["operating_mode"] = out["operating_mode"].astype("category")
+
+    after = out.memory_usage(deep=True).sum()
+    reduction = float((before - after) / before * 100)
+    return out, reduction   
 
 
 def clean_and_impute(df: pd.DataFrame) -> pd.DataFrame:
@@ -61,7 +72,18 @@ def clean_and_impute(df: pd.DataFrame) -> pd.DataFrame:
         pd.DataFrame: Cleaned DataFrame with 0 missing values and no duplicates.
     """
     # TODO: Implement cleaning and groupby imputation
-    raise NotImplementedError("Task 2: Implement clean_and_impute")
+    out = df.copy()
+    out["timestamp"] = pd.to_datetime(out["timestamp"], format="mixed")
+    out["status"] = out["status"].str.upper()
+    out = out.drop_duplicates()
+
+    out["temperature"] = out.groupby("device_id")["temperature"].ffill()
+    out["temperature"] = out["temperature"].fillna(out["temperature"].median())
+
+    out["voltage"] = out["voltage"].fillna(
+        out.groupby("device_id")["voltage"].transform("median")
+    )
+    return out 
 
 
 def build_device_pivot(df: pd.DataFrame) -> pd.DataFrame:
@@ -80,4 +102,12 @@ def build_device_pivot(df: pd.DataFrame) -> pd.DataFrame:
         pd.DataFrame: Pivot table DataFrame
     """
     # TODO: Implement pd.pivot_table with mean aggregation
-    raise NotImplementedError("Task 3: Implement build_device_pivot")
+    pivot = pd.pivot_table(
+        df,
+        index="operating_mode",
+        columns="status",
+        values="temperature",
+        aggfunc="mean",
+        fill_value=0.0,
+    )
+    return pivot.round(2) 
